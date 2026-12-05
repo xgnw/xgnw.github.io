@@ -71,6 +71,9 @@
     .nv_btn.nv_dirty::after { content: ''; position: absolute; top: -4px; right: -4px;
               width: 9px; height: 9px; border-radius: 50%; background: #e15a5a; box-shadow: 0 0 0 2px var(--card-bg); }
     .nv_hint { font-size: 12px; color: var(--secondtext); margin: 8px 0 0; line-height: 1.5; }
+      /* 复选框行（本地搜索开关） */
+    .nv_ck { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--fontcolor); cursor: pointer; user-select: none; }
+    .nv_ck input { width: 16px; height: 16px; accent-color: var(--main); cursor: pointer; }
     /* 标签页：分类链接 / 搜索引擎 切换 */
     .ad_tabs { display: flex; gap: 8px; margin-bottom: 8px; }
     .ad_tab { height: 32px; padding: 0 14px; border: 1px solid var(--card-border); border-radius: 9px;
@@ -117,6 +120,7 @@
     .nv_cat_acts, .nv_link_acts { display: flex; gap: 6px; flex-shrink: 0; }
     .nv_mini[data-act^="move-"] { padding: 0 7px; min-width: 26px; }
     .nv_cat.nv_collapsed .nv_links { display: none; }
+
     .nv_links { margin-top: 8px; display: flex; flex-direction: column; gap: 6px; }
     .nv_link_row { display: flex; align-items: center; justify-content: space-between; gap: 12px;
                    padding: 8px 10px; border-radius: 8px; background: var(--card-bg);
@@ -185,6 +189,21 @@
     .pw_btns .nv_mini { flex: 1; }
     .pw_btns .nv_btn { flex: 1; }
     .pw_err { color: #e15a5a; font-size: 12px; min-height: 15px; margin: 8px 0 0; }
+    /* 导入收藏夹：预览模态框（复用 pw_modal 遮罩，卡片加宽以放预览列表） */
+    .im_card { width: 480px; max-width: 92vw; max-height: 84vh; display: flex; flex-direction: column; }
+    .im_summary { font-size: 13px; color: var(--secondtext); margin: 0 0 10px; line-height: 1.6; }
+    .im_summary b { color: var(--main); font-weight: 600; }
+    .im_list { flex: 1; min-height: 0; overflow-y: auto; border: 1px solid var(--card-border);
+               border-radius: 10px; background: var(--background); padding: 8px 10px; }
+    .im_cat { display: flex; align-items: baseline; gap: 8px; padding: 5px 0;
+              border-bottom: 1px dashed var(--card-border); font-size: 13px; }
+    .im_cat:last-child { border-bottom: none; }
+    .im_cat_name { font-weight: 600; flex: 1; min-width: 0;
+                   overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .im_cat_n { font-size: 11px; color: var(--secondtext); flex-shrink: 0; }
+    .im_cat.is_new .im_cat_name::after { content: '新'; margin-left: 6px; font-size: 10px;
+                   color: #fff; background: var(--main); border-radius: 4px; padding: 1px 4px; font-weight: 400; }
+    .im_empty { font-size: 12px; color: var(--secondtext); padding: 6px 2px; }
   </style>
   <script>
     /* 首屏前同步应用主题，避免深色模式闪烁（与 index.html 共用 localStorage 键 themePref） */
@@ -244,6 +263,15 @@
           <div class="nv_row"><label>网址</label><input type="text" id="nvLinkUrl" placeholder="https://..." /></div>
           <div class="nv_row"><label>描述</label><input type="text" id="nvLinkDesc" placeholder="一句话描述" /></div>
           <button type="button" id="nvAddLink" class="nv_btn">添加链接</button>
+
+        </section>
+
+
+        <section class="ad_sec">
+          <h3>导入收藏夹</h3>
+          <button type="button" id="bmImport" class="nv_btn">选择书签文件…</button>
+          <input type="file" id="bmFile" accept=".html,.htm,text/html" class="hidden" />
+          <p class="nv_hint">支持 Chrome / Edge / Firefox / Safari 导出的书签 HTML。按书签文件夹自动生成分类（子文件夹合并到上层），网址重复的自动跳过，导入后点「保存并写回」生效。</p>
         </section>
 
         <section class="ad_sec">
@@ -252,6 +280,15 @@
           <div class="nv_row"><label>搜索地址</label><input type="text" id="seUrl" placeholder="https://.../?q=" /></div>
           <button type="button" id="seAdd" class="nv_btn">添加搜索引擎</button>
           <p class="nv_hint">搜索地址需以查询参数结尾（如 <code>?q=</code>），前台会拼接关键字。排第一的即默认引擎。</p>
+        </section>
+
+        <section class="ad_sec">
+          <h3>本地搜索</h3>
+          <label class="nv_ck">
+            <input type="checkbox" id="setLocalFirst" />
+            <span>搜索时优先显示本地链接</span>
+          </label>
+          <p class="nv_hint">开启后，无论当前选的是哪个引擎，回车都会先在搜索框下方浮层里列出本站匹配的链接（匹配标题 / 描述 / 网址，标题命中排前面），底部再给一个跳转外部引擎的按钮；没有本地匹配时仍直接跳转。关掉则恢复成直接跳外部引擎。</p>
         </section>
       </aside>
 
@@ -338,6 +375,20 @@
     </div>
   </div>
 
+  <!-- 导入收藏夹预览模态框：解析书签文件后先预览，确认才写入内存 -->
+  <div class="pw_modal hidden" id="imModal">
+    <div class="pw_card im_card">
+      <h3>导入浏览器收藏夹</h3>
+      <p class="im_summary" id="imSummary"></p>
+      <div class="im_list" id="imList"></div>
+      <div class="pw_err" id="imErr"></div>
+      <div class="pw_btns">
+        <button type="button" class="nv_mini" id="imCancel">取消</button>
+        <button type="button" class="nv_btn" id="imConfirm">确认导入</button>
+      </div>
+    </div>
+  </div>
+
   <script>
     /* ============================================================
        导航数据管理页（admin.html）—— 纯浏览器端，无需 node serve.js
@@ -350,6 +401,7 @@
     /* 导航数据（内存中编辑，保存时直接写回 index.html 文件，无需服务端） */
     var NAV_DATA = [];
     var SEARCH_ENGINES = [];                /* 搜索引擎列表（内存中编辑，保存时写回 index.html） */
+    var NAV_SETTINGS = { localSearchFirst: true };  /* 站点设置：本地搜索优先开关（保存时写回 index.html） */
     var rawHtml = '';                       /* index.html 源码（用于解析其中的 NAV_DATA / SEARCH_ENGINES 块） */
     var currentTab = 'nav';                 /* 右侧当前标签页：nav=分类链接，se=搜索引擎 */
     var fileHandle = null;                  /* 当前选中的 index.html 文件句柄（File System Access） */
@@ -492,7 +544,7 @@
     function loadFromHandle(handle, silent) {
       return handle.getFile().then(function (file) { return file.text(); }).then(function (text) {
         rawHtml = text; fileHandle = handle;
-        parseData(); parseSearchEngines(); fillCatSelect(); renderManageList(); renderEngineList(); updateCount();
+        parseData(); parseSearchEngines(); parseNavSettings(); fillCatSelect(); renderManageList(); renderEngineList(); updateCount(); syncSettingsUI();
         clearDirty();
         if (!silent) setHint('已载入 index.html。修改后点「保存并写回」。');
       });
@@ -532,6 +584,16 @@
       var seJson = JSON.stringify(SEARCH_ENGINES, null, 2);
       var seRe = /window\.SEARCH_ENGINES\s*=\s*\[[\s\S]*?\n\s*\];/;
       if (seRe.test(out)) out = out.replace(seRe, 'window.SEARCH_ENGINES = ' + seJson + ';');
+      /* 站点设置块：存在则替换，不存在则追加到 SEARCH_ENGINES 块之后（老版 index.html 也兼容） */
+      var stBlock = 'window.NAV_SETTINGS = ' + JSON.stringify(NAV_SETTINGS, null, 2).replace(/\n/g, '\n  ') + ';';
+      var stRe = /window\.NAV_SETTINGS\s*=\s*\{[\s\S]*?\n\s*\};/;
+      if (stRe.test(out)) {
+        out = out.replace(stRe, stBlock);
+      } else {
+        out = out.replace(seRe, function (m) {
+          return m + '\n\n  /* 站点设置：localSearchFirst = true 时，搜索优先显示本地链接结果（后台可切换） */\n  ' + stBlock;
+        });
+      }
       return out;
     }
 
@@ -610,8 +672,11 @@
           if (!Array.isArray(o.j.NAV_DATA)) throw new Error('返回数据缺少 NAV_DATA 数组');
           NAV_DATA = o.j.NAV_DATA;
           SEARCH_ENGINES = Array.isArray(o.j.SEARCH_ENGINES) ? o.j.SEARCH_ENGINES : [];
+          NAV_SETTINGS = (o.j.NAV_SETTINGS && typeof o.j.NAV_SETTINGS === 'object')
+            ? { localSearchFirst: o.j.NAV_SETTINGS.localSearchFirst !== false }
+            : { localSearchFirst: true };
           cfLoaded = true; dataSource = 'cloudflare'; persistCf();
-          fillCatSelect(); renderManageList(); renderEngineList(); updateCount();
+          fillCatSelect(); renderManageList(); renderEngineList(); updateCount(); syncSettingsUI();
           clearDirty(); hideFileBar(); if (st) st.textContent = '';
           setHint('已从 Cloudflare 读取。修改后点「保存并写回」写回 KV。');
         })
@@ -625,7 +690,7 @@
       if (!cfUrl) { setHint('请先在「Cloudflare KV」标签页填写 API 地址并连接。'); return; }
       if (!cfLoaded) { setHint('尚未从 Cloudflare 读取，无法写回（请先连接并读取）。'); return; }
       setHint('正在写回 Cloudflare…');
-      var payload = JSON.stringify({ NAV_DATA: NAV_DATA, SEARCH_ENGINES: SEARCH_ENGINES });
+      var payload = JSON.stringify({ NAV_DATA: NAV_DATA, SEARCH_ENGINES: SEARCH_ENGINES, NAV_SETTINGS: NAV_SETTINGS });
       var full = cfUrl.replace(/\/+$/, '') + '/' + encodeURIComponent(cfKey);
       var headers = { 'Content-Type': 'application/json' };
       if (cfSecret) headers['Authorization'] = 'Bearer ' + cfSecret;
@@ -671,7 +736,7 @@
           rawHtml = b64DecodeUnicode(o.j.content);
           ghOwnerRepo = repo; ghBranch = branch; ghPath = path; ghSha = o.j.sha;
           dataSource = 'github'; persistGh();
-          parseData(); parseSearchEngines(); fillCatSelect(); renderManageList(); renderEngineList(); updateCount();
+          parseData(); parseSearchEngines(); parseNavSettings(); fillCatSelect(); renderManageList(); renderEngineList(); updateCount(); syncSettingsUI();
           clearDirty(); hideFileBar(); if (st) st.textContent = '';
           setHint('已从 GitHub 读取 ' + path + '。修改后点「保存并写回」写回仓库。');
         })
@@ -730,27 +795,64 @@
       }
     }
 
+    /* 从 index.html 源码解析 NAV_SETTINGS 到内存（缺失时默认开启本地优先搜索） */
+    function parseNavSettings() {
+      var m = rawHtml.match(/window\.NAV_SETTINGS\s*=\s*(\{[\s\S]*?\n\s*\});/);
+      if (!m) { NAV_SETTINGS = { localSearchFirst: true }; return; }
+      try {
+        var o = JSON.parse(m[1]);
+        NAV_SETTINGS = { localSearchFirst: o.localSearchFirst !== false };
+      } catch (e) {
+        NAV_SETTINGS = { localSearchFirst: true };
+        setHint('⚠ NAV_SETTINGS 不是合法 JSON，已回退为默认（开启本地优先搜索）。');
+      }
+    }
+
+    /* 把 NAV_SETTINGS 同步到界面开关 */
+    function syncSettingsUI() {
+      var ck = document.getElementById('setLocalFirst');
+      if (ck) ck.checked = NAV_SETTINGS.localSearchFirst !== false;
+    }
+
     /* 更新顶栏计数 */
     function updateCount() {
-      var cats = NAV_DATA.length;
-      var links = NAV_DATA.reduce(function (s, c) { return s + (c.links ? c.links.length : 0); }, 0);
-      var c = document.getElementById('adCount'); if (c) c.textContent = cats;
-      var l = document.getElementById('adSubLinks'); if (l) l.textContent = links;
+      var cats = NAV_DATA.length, links = 0;
+      NAV_DATA.forEach(function (c) { links += (c.links ? c.links.length : 0); });
+      var c = document.getElementById('adCount'); if (c) c.textContent = cats;      var l = document.getElementById('adSubLinks'); if (l) l.textContent = links;
       var s = document.getElementById('adSubSe'); if (s) s.textContent = SEARCH_ENGINES.length;
     }
 
     function setHint(t) { var el = document.getElementById('nvHint'); if (el) el.textContent = t; }
 
-    /* 刷新「所属分类」下拉（含当前所有分类） */
+    /* 刷新「所属分类」下拉 */
     function fillCatSelect() {
       var sel = document.getElementById('nvLinkCat');
+      if (!sel) return;
+      var prev = sel.value;
       sel.innerHTML = '';
       NAV_DATA.forEach(function (cat) {
         var o = document.createElement('option');
         o.value = cat.id; o.textContent = cat.name; sel.appendChild(o);
       });
+      /* 尽量保留上一次选中的位置 */
+      if (prev && Array.prototype.some.call(sel.options, function (o) { return o.value === prev; })) sel.value = prev;
+    }
+    /* 所有分类节点，用于 id 唯一性校验 */
+    function allNodes() { return NAV_DATA.slice(); }
+    /* 生成全局唯一 id（重名自动加后缀） */
+    function uniqueId(base) {
+      var id = base, i = 2;
+      while (allNodes().some(function (n) { return n.id === id; })) id = base + '-' + (i++);
+      return id;
     }
 
+    /* 取分类容器：后续增删改排序都基于它 */
+    function getContainer(catId) {
+      var cat = NAV_DATA.find(function (c) { return c.id === catId; });
+      if (!cat) return null;
+      if (!cat.links) cat.links = [];
+      return { owner: cat, node: cat, links: cat.links, name: cat.name };
+    }
     /* 依据名称生成分类 id */
     function genCatId(name) {
       var base = 'cat-' + name.trim().toLowerCase()
@@ -762,8 +864,9 @@
     function addCategory() {
       var name = document.getElementById('nvCatName').value.trim();
       if (!name) { alert('请输入分类名称'); return; }
-      var id = document.getElementById('nvCatId').value.trim() || genCatId(name);
-      if (NAV_DATA.some(function (c) { return c.id === id; })) { alert('分类ID已存在：' + id); return; }
+      var raw = document.getElementById('nvCatId').value.trim();
+      var id = raw || uniqueId(genCatId(name));
+      if (raw && allNodes().some(function (c) { return c.id === id; })) { alert('分类ID已存在：' + id); return; }
       NAV_DATA.push({ id: id, name: name, links: [] });
       document.getElementById('nvCatName').value = '';
       document.getElementById('nvCatId').value = '';
@@ -772,18 +875,18 @@
 
     /* 添加链接 */
     function addLink() {
-      var catId = document.getElementById('nvLinkCat').value;
-      var cat = NAV_DATA.find(function (c) { return c.id === catId; });
-      if (!cat) { alert('请先选择分类'); return; }
+      var val = document.getElementById('nvLinkCat').value || '';
+      var box = getContainer(val);
+      if (!box) { alert('请先选择分类'); return; }
       var title = document.getElementById('nvLinkTitle').value.trim();
       var url = document.getElementById('nvLinkUrl').value.trim();
       if (!title || !url) { alert('请输入名称和网址'); return; }
       var desc = document.getElementById('nvLinkDesc').value.trim();
-      cat.links.push({ url: url, title: title, desc: desc });
+      box.links.push({ url: url, title: title, desc: desc });
       document.getElementById('nvLinkTitle').value = '';
       document.getElementById('nvLinkUrl').value = '';
       document.getElementById('nvLinkDesc').value = '';
-      applyAndRefresh('已向「' + cat.name + '」添加链接「' + title + '」，记得点保存写回文件。');
+      applyAndRefresh('已向「' + box.name + '」添加链接「' + title + '」，记得点保存写回文件。');
     }
 
     /* 添加搜索引擎 */
@@ -797,6 +900,195 @@
       applyAndRefresh('已添加搜索引擎「' + name + '」，记得点保存写回文件。');
     }
 
+    /* ============================================================
+       导入浏览器收藏夹（Netscape 书签 HTML，纯前端解析，无后端）
+       规则：按书签文件夹生成一级分类（更深层级的链接合并进最近的分类）；
+             网址重复的自动跳过；导入后与其它改动一样，需点「保存并写回」。
+       ============================================================ */
+    var pendingImport = null;                /* 解析结果，确认后才写入 NAV_DATA */
+
+    /* 网址归一化：忽略协议、www、末尾斜杠、hash 与常见追踪参数，用于判重 */
+    function normUrl(u) {
+      try {
+        var url = new URL(u);
+        var h = url.hostname.replace(/^www\./i, '').toLowerCase();
+        var p = url.pathname.replace(/\/+$/, '');
+        var q = url.search.replace(/[?&](utm_[a-z_]+|spm|from|ref|share_source|share_medium)=[^&]*/gi, '');
+        return h + p + (q && q !== '?' ? q : '');
+      } catch (e) { return ''; }
+    }
+
+    /* 现有导航数据中已有的网址集合（导入时用于跳过重复） */
+    function existingUrlSet() {
+      var s = {};
+      NAV_DATA.forEach(function (c) {
+        (c.links || []).forEach(function (l) { var k = normUrl(l.url || ''); if (k) s[k] = true; });
+      });
+      return s;
+    }
+
+    /* 取节点的直接子元素，避免误取到子文件夹里的同名节点 */
+    function directChild(el, sel) {
+      try { return el.querySelector(':scope > ' + sel); } catch (e) { return el.querySelector(sel); }
+    }
+
+    /* 数据源是否就绪（未载入就导入，保存时会无源可写） */
+    function dataReady() {
+      if (dataSource === 'github') return !!ghSha;
+      if (dataSource === 'cloudflare') { try { return !!localStorage.getItem('adminCfUrl'); } catch (e) { return false; } }
+      return !!(rawHtml || fileHandle);
+    }
+
+    /* 解析书签 HTML → { cats: [{name, links:[…]}], stat:{total,dup,invalid} } */
+    function parseBookmarks(text) {
+      var doc = new DOMParser().parseFromString(text, 'text/html');
+      var rootDl = doc.querySelector('dl');
+      if (!rootDl) throw new Error('未找到书签列表，请确认选择的是浏览器「导出书签」生成的 HTML 文件。');
+
+      var cats = [], catMap = {}, seen = existingUrlSet();
+      var visited = [];
+      var stat = { total: 0, dup: 0, invalid: 0 };
+      var FALLBACK = '导入的书签';
+
+      function getCat(name) {
+        if (!catMap[name]) { catMap[name] = { name: name, links: [] }; cats.push(catMap[name]); }
+        return catMap[name];
+      }
+      function push(catName, url, title) {
+        if (!url || !/^https?:\/\//i.test(url)) { stat.invalid++; return; }
+        var k = normUrl(url);
+        if (!k) { stat.invalid++; return; }
+        if (seen[k]) { stat.dup++; return; }
+        seen[k] = true;
+        getCat(catName).links.push({ url: url, title: (title || '').trim() || k, desc: '' });
+        stat.total++;
+      }
+      /* 收集某容器中「直属」的链接（不递归子文件夹） */
+      function collectLinks(node, catName) {
+        Array.prototype.slice.call(node.children).forEach(function (ch) {
+          if (ch.tagName === 'DT' || ch.tagName === 'DD') {
+            var a = directChild(ch, 'a[href]');
+            if (a) push(catName, a.getAttribute('href'), a.textContent);
+          } else if (ch.tagName === 'A') {
+            push(catName, ch.getAttribute('href'), ch.textContent);
+          }
+        });
+      }
+      /* 子文件夹容器：优先取 dt 内嵌的 dl，兼容部分浏览器导出成兄弟节点的写法 */
+      function subDl(el) {
+        var d = directChild(el, 'dl');
+        if (d) return d;
+        var s = el.nextElementSibling;
+        while (s) {
+          if (s.tagName === 'DL') return s;
+          if (s.tagName === 'DT' || s.tagName === 'DD') break;
+          s = s.nextElementSibling;
+        }
+        return null;
+      }
+      function walk(dl, depth, catName) {
+        if (visited.indexOf(dl) < 0) visited.push(dl);
+        Array.prototype.slice.call(dl.children).forEach(function (el) {
+          if (el.tagName === 'DL') { if (visited.indexOf(el) < 0) walk(el, depth, catName); return; }
+          if (el.tagName !== 'DT' && el.tagName !== 'DD') return;
+          var h3 = directChild(el, 'h3');
+          var sub = subDl(el);
+          if (h3) {
+            var fname = (h3.textContent || '').trim() || '未命名';
+            if (depth <= 1) {
+              /* 顶层容器（书签栏 / 其他书签）：自身不建分类，直属链接归入同名分类 */
+              collectLinks(el, fname);
+              if (sub) walk(sub, depth + 1, fname);
+            } else {
+              /* 每个文件夹各自成为分类；更深层级的链接合并进最近的分类 */
+              var target = (depth === 2) ? fname : (catName || fname);
+              collectLinks(el, target);
+              if (sub) walk(sub, depth + 1, target);
+            }
+          } else {
+            var a = directChild(el, 'a[href]');
+            if (a) push(catName || FALLBACK, a.getAttribute('href'), a.textContent);
+            if (sub) walk(sub, depth + 1, catName);
+          }
+        });
+      }
+
+      walk(rootDl, 1, FALLBACK);
+      return { cats: cats.filter(function (c) { return c.links.length; }), stat: stat };
+    }
+
+    /* 点击「选择书签文件…」→ 触发隐藏 file input */
+    function pickBookmarkFile() { var f = document.getElementById('bmFile'); if (f) f.click(); }
+
+    /* 读取并解析选中的书签文件，弹出预览 */
+    function onBookmarkFile(e) {
+      var f = e.target.files && e.target.files[0];
+      e.target.value = '';                       /* 允许重复选择同一个文件 */
+      if (!f) return;
+      if (!dataReady()) { alert('请先载入导航数据（选择 index.html，或连接 GitHub / Cloudflare），再导入收藏夹。'); return; }
+      var fr = new FileReader();
+      fr.onload = function () {
+        var res;
+        try { res = parseBookmarks(String(fr.result)); }
+        catch (err) { alert('解析失败：' + err.message); return; }
+        if (!res.cats.length) {
+          alert('没有可导入的链接：可能网址全部已存在（重复 ' + res.stat.dup + ' 条），或文件中没有 http(s) 网址。');
+          return;
+        }
+        pendingImport = res;
+        showImportPreview(res);
+      };
+      fr.onerror = function () { alert('文件读取失败，请重试。'); };
+      fr.readAsText(f, 'utf-8');
+    }
+
+    /* 预览：列出将写入的分类与条数，标注新建 / 并入 */
+    function showImportPreview(res) {
+      var box = document.getElementById('imList');
+      box.innerHTML = '';
+      res.cats.forEach(function (c) {
+        var exist = NAV_DATA.some(function (x) { return x.name === c.name; });
+        var row = document.createElement('div');
+        row.className = 'im_cat' + (exist ? '' : ' is_new');
+        var n = document.createElement('span');
+        n.className = 'im_cat_name'; n.textContent = c.name; n.title = c.name;
+        var m = document.createElement('span');
+        m.className = 'im_cat_n';
+        m.textContent = c.links.length + ' 条' + (exist ? '（并入已有分类）' : '');
+        row.appendChild(n); row.appendChild(m);
+        box.appendChild(row);
+      });
+      var s = res.stat;
+      document.getElementById('imSummary').innerHTML =
+        '解析出 <b>' + s.total + '</b> 条新链接，分布在 <b>' + res.cats.length + '</b> 个分类' +
+        (s.dup ? '；重复跳过 <b>' + s.dup + '</b> 条' : '') +
+        (s.invalid ? '；忽略无效地址 <b>' + s.invalid + '</b> 条' : '') + '。';
+      document.getElementById('imErr').textContent = '';
+      document.getElementById('imModal').classList.remove('hidden');
+    }
+
+    /* 确认导入：写入内存中的 NAV_DATA（同名分类合并，不同名则新建） */
+    function confirmImport() {
+      if (!pendingImport) return;
+      var added = 0, newCats = 0;
+      pendingImport.cats.forEach(function (c) {
+        var cat = null;
+        NAV_DATA.forEach(function (x) { if (!cat && x.name === c.name) cat = x; });
+        if (!cat) {
+          var base = genCatId(c.name), id = base, i = 2;
+          while (NAV_DATA.some(function (x) { return x.id === id; })) id = base + '-' + (i++);
+          cat = { id: id, name: c.name, links: [] };
+          NAV_DATA.push(cat); newCats++;
+        }
+        if (!cat.links) cat.links = [];
+        c.links.forEach(function (l) { cat.links.push(l); added++; });
+      });
+      var n = added;
+      document.getElementById('imModal').classList.add('hidden');
+      pendingImport = null;
+      applyAndRefresh('已导入 ' + n + ' 条链接' + (newCats ? '，新建 ' + newCats + ' 个分类' : '') + '，记得点「保存并写回」。');
+    }
+
     /* 生成排序按钮（过滤态或首/末项时禁用） */
     function mkMove(act, catId, idx, txt, title, disabled) {
       var b = document.createElement('button');
@@ -808,23 +1100,74 @@
       return b;
     }
 
-    /* 重绘「管理已有」列表：支持搜索过滤 + 分类折叠，链接按真实索引渲染 */
+    /* 重绘「管理已有」列表：搜索过滤 + 折叠，链接按真实索引渲染 */
     function renderManageList() {
       var box = document.getElementById('nvManageList');
       if (!box) return;
       box.innerHTML = '';
       var kw = (filterText || '').trim().toLowerCase();
       var anyShown = false;
-      NAV_DATA.forEach(function (cat, ci) {
-        var catName = cat.name || '';
-        var catMatch = !kw || catName.toLowerCase().indexOf(kw) > -1;
-        var shown = [];                                   /* 命中的链接在 NAV_DATA 中的真实下标 */
-        (cat.links || []).forEach(function (l, i) {
-          if (!kw) { shown.push(i); return; }
-          if (catMatch) { shown.push(i); return; }
+
+      /* 构造一条链接行 */
+      function linkRow(catId, links, i) {
+        var l = links[i];
+        var row = document.createElement('div'); row.className = 'nv_link_row';
+        row.setAttribute('data-cat', catId);
+
+        row.setAttribute('data-idx', String(i));
+        var main = document.createElement('div'); main.className = 'nv_link_main';
+        var t = document.createElement('span'); t.className = 'nv_link_title'; t.textContent = l.title || '';
+        var u = document.createElement('span'); u.className = 'nv_link_url'; u.textContent = l.url || '';
+        main.appendChild(t); main.appendChild(u);
+        if (l.desc) { var d = document.createElement('span'); d.className = 'nv_link_desc'; d.textContent = l.desc; main.appendChild(d); }
+        var lacts = document.createElement('div'); lacts.className = 'nv_link_acts';
+        function lbtn(act, txt, dis, danger) {
+          var b = document.createElement('button'); b.type = 'button';
+          b.className = 'nv_mini' + (danger ? ' nv_danger' : '');
+          b.setAttribute('data-act', act); b.setAttribute('data-cat', catId);
+
+          b.setAttribute('data-idx', String(i));
+          b.textContent = txt; if (dis) b.disabled = true;
+          return b;
+        }
+        lacts.appendChild(lbtn('move-link-top', '顶', i === 0 || !!kw));
+        lacts.appendChild(lbtn('move-link-bottom', '底', i === links.length - 1 || !!kw));
+        lacts.appendChild(lbtn('move-link-up', '↑', i === 0 || !!kw));
+        lacts.appendChild(lbtn('move-link-down', '↓', i === links.length - 1 || !!kw));
+        lacts.appendChild(lbtn('edit-link', '编辑', false));
+        lacts.appendChild(lbtn('del-link', '删除', false, true));
+        row.appendChild(main); row.appendChild(lacts);
+        return row;
+      }
+
+      /* 关键字过滤：返回需要显示的链接真实下标 */
+      function filterIdx(links, selfMatch) {
+        var shown = [];
+        (links || []).forEach(function (l, i) {
+          if (!kw || selfMatch) { shown.push(i); return; }
           var hay = ((l.title || '') + ' ' + (l.url || '') + ' ' + (l.desc || '')).toLowerCase();
           if (hay.indexOf(kw) > -1) shown.push(i);
         });
+        return shown;
+      }
+
+      /* 链接列表容器（无匹配时给出占位提示） */
+      function linksBox(catId, links, shown) {
+        var wrap = document.createElement('div'); wrap.className = 'nv_links';
+        if (!shown.length) {
+          var empty = document.createElement('div'); empty.className = 'nv_empty';
+          empty.textContent = (links && links.length) ? '（无匹配链接）' : '（暂无链接）';
+          wrap.appendChild(empty);
+        } else {
+          shown.forEach(function (i) { wrap.appendChild(linkRow(catId, links, i)); });
+        }
+        return wrap;
+      }
+
+      NAV_DATA.forEach(function (cat, ci) {
+        var catName = cat.name || '';
+        var catMatch = !kw || catName.toLowerCase().indexOf(kw) > -1;
+        var shown = filterIdx(cat.links, catMatch);
         if (kw && !catMatch && shown.length === 0) return; /* 整类不匹配则隐藏 */
         anyShown = true;
         var catEl = document.createElement('div');
@@ -836,43 +1179,27 @@
         tog.setAttribute('data-act', 'toggle-cat'); tog.setAttribute('data-cat', cat.id);
         tog.textContent = collapsedCats[cat.id] ? '▸' : '▾'; tog.title = '折叠 / 展开';
         var name = document.createElement('span'); name.className = 'nv_cat_name'; name.textContent = catName;
-        var meta = document.createElement('span'); meta.className = 'nv_cat_meta'; meta.textContent = (cat.links ? cat.links.length : 0) + ' 条';
+        var metaTxt = (cat.links ? cat.links.length : 0) + ' 条';
+        var meta = document.createElement('span'); meta.className = 'nv_cat_meta'; meta.textContent = metaTxt;
         var acts = document.createElement('div'); acts.className = 'nv_cat_acts';
-        var bTop = mkMove('move-cat-top', cat.id, null, '顶', '置顶分类', ci === 0 || !!kw);
-        var bBottom = mkMove('move-cat-bottom', cat.id, null, '底', '置底分类', ci === NAV_DATA.length - 1 || !!kw);
-        var bUp = mkMove('move-cat-up', cat.id, null, '↑', '上移分类', ci === 0 || !!kw);
-        var bDn = mkMove('move-cat-down', cat.id, null, '↓', '下移分类', ci === NAV_DATA.length - 1 || !!kw);
-        var bEdit = document.createElement('button'); bEdit.type = 'button'; bEdit.className = 'nv_mini'; bEdit.setAttribute('data-act', 'edit-cat'); bEdit.setAttribute('data-cat', cat.id); bEdit.textContent = '改名';
-        var bDel = document.createElement('button'); bDel.type = 'button'; bDel.className = 'nv_mini nv_danger'; bDel.setAttribute('data-cat', cat.id); bDel.setAttribute('data-act', 'del-cat'); bDel.textContent = '删除分类';
-        acts.appendChild(bTop); acts.appendChild(bBottom); acts.appendChild(bUp); acts.appendChild(bDn); acts.appendChild(bEdit); acts.appendChild(bDel);
+        function cbtn(act, txt, dis, title, danger) {
+          var b = document.createElement('button'); b.type = 'button';
+          b.className = 'nv_mini' + (danger ? ' nv_danger' : '');
+          b.setAttribute('data-act', act); b.setAttribute('data-cat', cat.id);
+          b.textContent = txt; if (dis) b.disabled = true; if (title) b.title = title;
+          return b;
+        }
+        acts.appendChild(cbtn('move-cat-top', '顶', ci === 0 || !!kw, '置顶分类'));
+        acts.appendChild(cbtn('move-cat-bottom', '底', ci === NAV_DATA.length - 1 || !!kw, '置底分类'));
+        acts.appendChild(cbtn('move-cat-up', '↑', ci === 0 || !!kw, '上移分类'));
+        acts.appendChild(cbtn('move-cat-down', '↓', ci === NAV_DATA.length - 1 || !!kw, '下移分类'));
+
+        acts.appendChild(cbtn('edit-cat', '改名', false));
+        acts.appendChild(cbtn('del-cat', '删除分类', false, null, true));
         head.appendChild(tog); head.appendChild(name); head.appendChild(meta); head.appendChild(acts);
         catEl.appendChild(head);
-        var links = document.createElement('div'); links.className = 'nv_links';
-        if (!shown.length) {
-          var empty = document.createElement('div'); empty.className = 'nv_empty';
-          empty.textContent = (cat.links && cat.links.length) ? '（无匹配链接）' : '（暂无链接）';
-          links.appendChild(empty);
-        } else {
-          shown.forEach(function (i) {
-            var l = cat.links[i];
-            var row = document.createElement('div'); row.className = 'nv_link_row'; row.setAttribute('data-cat', cat.id); row.setAttribute('data-idx', String(i));
-            var main = document.createElement('div'); main.className = 'nv_link_main';
-            var t = document.createElement('span'); t.className = 'nv_link_title'; t.textContent = l.title || '';
-            var u = document.createElement('span'); u.className = 'nv_link_url'; u.textContent = l.url || '';
-            main.appendChild(t); main.appendChild(u);
-            if (l.desc) { var d = document.createElement('span'); d.className = 'nv_link_desc'; d.textContent = l.desc; main.appendChild(d); }
-            var lacts = document.createElement('div'); lacts.className = 'nv_link_acts';
-            var blTop = mkMove('move-link-top', cat.id, i, '顶', '置顶链接', i === 0 || !!kw);
-            var blBottom = mkMove('move-link-bottom', cat.id, i, '底', '置底链接', i === cat.links.length - 1 || !!kw);
-            var blUp = mkMove('move-link-up', cat.id, i, '↑', '上移链接', i === 0 || !!kw);
-            var blDn = mkMove('move-link-down', cat.id, i, '↓', '下移链接', i === cat.links.length - 1 || !!kw);
-            var eLink = document.createElement('button'); eLink.type = 'button'; eLink.className = 'nv_mini'; eLink.setAttribute('data-act', 'edit-link'); eLink.setAttribute('data-cat', cat.id); eLink.setAttribute('data-idx', String(i)); eLink.textContent = '编辑';
-            var dLink = document.createElement('button'); dLink.type = 'button'; dLink.className = 'nv_mini nv_danger'; dLink.setAttribute('data-act', 'del-link'); dLink.setAttribute('data-cat', cat.id); dLink.setAttribute('data-idx', String(i)); dLink.textContent = '删除';
-            lacts.appendChild(blTop); lacts.appendChild(blBottom); lacts.appendChild(blUp); lacts.appendChild(blDn); lacts.appendChild(eLink); lacts.appendChild(dLink);
-            row.appendChild(main); row.appendChild(lacts); links.appendChild(row);
-          });
-        }
-        catEl.appendChild(links); box.appendChild(catEl);
+        catEl.appendChild(linksBox(cat.id, cat.links, shown));
+        box.appendChild(catEl);
       });
       if (!anyShown) {
         var none = document.createElement('div'); none.className = 'nv_empty';
@@ -928,7 +1255,7 @@
       if (seList) seList.classList.toggle('hidden', tab !== 'se');
       var hint = document.getElementById('adTabHint');
       if (hint) hint.textContent = tab === 'nav'
-        ? '点分类名前的 ▸ 可折叠/展开；用每行「↑ ↓」调相邻顺序、「顶 / 底」一键置顶或置底。改动需点底部「保存并写回」才会生效。'
+        ? '点分类名前的 ▸ 可折叠/展开；「改名」「删除」作用于该分类，链接行上的「顶 / 底 / ↑ / ↓」调整顺序。改动需点底部「保存并写回」才会生效。'
         : '第一行「顶」即把该引擎设为前台默认（排首位）；可用「↑ ↓」调整顺序、点「编辑」改名称或地址。改动需点底部「保存并写回」。';
       var searchEl = document.getElementById('nvSearch');
       if (searchEl) searchEl.placeholder = tab === 'se' ? '搜索搜索引擎名称或地址…' : '搜索分类名称或链接关键字…';
@@ -941,24 +1268,42 @@
     }
 
     /* 管理列表点击委托：分发到具体动作 */
+    /* 列表点击委托：分发到具体动作 */
     function onManageClick(e) {
       var btn = e.target.closest('button[data-act]');
       if (!btn) return;
-      handleManageAct(btn.getAttribute('data-act'), btn.getAttribute('data-cat'), btn.getAttribute('data-idx'), btn);
+      handleManageAct(btn.getAttribute('data-act'), btn.getAttribute('data-cat'),
+        btn.getAttribute('data-idx'), btn);
     }
 
-    /* 处理改名/删除分类、编辑/删除链接（就地编辑态） */
-    function handleManageAct(act, catId, idx, btn) {
+    /* 解析出当前操作的分类节点，并统一其 links 数组 */
+    function resolveNode(catId) {
       var cat = NAV_DATA.find(function (c) { return c.id === catId; });
-      if (!cat) return;
+      if (!cat) return null;
+      if (!cat.links) cat.links = [];
+      return { cat: cat, node: cat, links: cat.links, fullName: cat.name };
+    }
+    /* 重绘并保持列表滚动位置，同时标记未保存 */
+    function refreshKeepScroll() {
+      var box = document.getElementById('nvManageList'); var st = box ? box.scrollTop : 0;
+      fillCatSelect(); renderManageList(); updateCount();
+      if (box) box.scrollTop = st;
+      markDirty();
+    }
+
+    /* 处理改名/删除分类、编辑/删除链接、排序（就地编辑态） */
+    function handleManageAct(act, catId, idx, btn) {
+      var r = resolveNode(catId);
+      if (!r) return;
+      var node = r.node, links = r.links;
       if (act === 'toggle-cat') {
-        if (collapsedCats[catId]) delete collapsedCats[catId]; else collapsedCats[catId] = true;
+        if (collapsedCats[node.id]) delete collapsedCats[node.id]; else collapsedCats[node.id] = true;
         renderManageList(); return;
       }
       if (act === 'edit-cat') {
         var head = btn.closest('.nv_cat').querySelector('.nv_cat_head');
         head.innerHTML = '';
-        var inp = document.createElement('input'); inp.className = 'nv_edit_input'; inp.value = cat.name;
+        var inp = document.createElement('input'); inp.className = 'nv_edit_input'; inp.value = node.name;
         var acts = document.createElement('div'); acts.className = 'nv_cat_acts';
         var s = document.createElement('button'); s.type = 'button'; s.className = 'nv_mini'; s.setAttribute('data-act', 'save-cat'); s.setAttribute('data-cat', catId); s.textContent = '保存';
         var c = document.createElement('button'); c.type = 'button'; c.className = 'nv_mini'; c.setAttribute('data-act', 'cancel-cat'); c.setAttribute('data-cat', catId); c.textContent = '取消';
@@ -966,16 +1311,16 @@
       } else if (act === 'save-cat') {
         var v = btn.closest('.nv_cat').querySelector('.nv_edit_input').value.trim();
         if (!v) { alert('分类名不能为空'); return; }
-        cat.name = v; applyAndRefresh('已重命名分类为「' + v + '」，记得点保存写回文件。');
+        node.name = v; applyAndRefresh('已重命名分类为「' + v + '」，记得点保存写回文件。');
       } else if (act === 'cancel-cat') {
         renderManageList();
       } else if (act === 'del-cat') {
-        if (!confirm('确定删除分类「' + cat.name + '」及其下全部链接？')) return;
-        var i = NAV_DATA.indexOf(cat);
-        if (i > -1) NAV_DATA.splice(i, 1);
-        applyAndRefresh('已删除分类「' + cat.name + '」，记得点保存写回文件。');
+        if (!confirm('确定删除分类「' + r.cat.name + '」及其下 ' + links.length + ' 条链接？')) return;
+        var i2 = NAV_DATA.indexOf(r.cat);
+        if (i2 > -1) NAV_DATA.splice(i2, 1);
+        applyAndRefresh('已删除分类「' + r.cat.name + '」，记得点保存写回文件。');
       } else if (act === 'edit-link') {
-        var row = btn.closest('.nv_link_row'); var l = cat.links[Number(idx)];
+        var row = btn.closest('.nv_link_row'); var l = links[Number(idx)];
         row.classList.add('nv_editing'); row.innerHTML = '';
         var fields = document.createElement('div'); fields.className = 'nv_edit_fields';
         var it = document.createElement('input'); it.className = 'nv_edit_input'; it.value = l.title || ''; it.placeholder = '名称';
@@ -990,55 +1335,45 @@
         var row2 = btn.closest('.nv_link_row'); var ins = row2.querySelectorAll('.nv_edit_input');
         var title = ins[0].value.trim(), url = ins[1].value.trim(), desc = ins[2].value.trim();
         if (!title || !url) { alert('名称和网址不能为空'); return; }
-        cat.links[Number(idx)] = { url: url, title: title, desc: desc };
+        links[Number(idx)] = { url: url, title: title, desc: desc };
         applyAndRefresh('已更新链接「' + title + '」，记得点保存写回文件。');
       } else if (act === 'cancel-link') {
         renderManageList();
       } else if (act === 'del-link') {
-        if (!confirm('确定删除链接「' + (cat.links[Number(idx)] && cat.links[Number(idx)].title) + '」？')) return;
-        cat.links.splice(Number(idx), 1);
+        if (!confirm('确定删除链接「' + (links[Number(idx)] && links[Number(idx)].title) + '」？')) return;
+        links.splice(Number(idx), 1);
         applyAndRefresh('已删除链接，记得点保存写回文件。');
       } else if (act === 'move-cat-up' || act === 'move-cat-down') {
         /* 移动分类：与相邻分类交换顺序（首/末项的按钮已 disabled 兜底） */
-        var ci = NAV_DATA.indexOf(cat); if (ci < 0) return;
+
+        var ci = NAV_DATA.indexOf(node); if (ci < 0) return;
         var tci = act === 'move-cat-up' ? ci - 1 : ci + 1;
         if (tci < 0 || tci >= NAV_DATA.length) return;
-        var boxC = document.getElementById('nvManageList'); var stC = boxC ? boxC.scrollTop : 0;
         var tmpc = NAV_DATA[ci]; NAV_DATA[ci] = NAV_DATA[tci]; NAV_DATA[tci] = tmpc;
-        fillCatSelect(); renderManageList(); updateCount();
-        if (boxC) boxC.scrollTop = stC;
-        markDirty();
+        refreshKeepScroll();
         setHint('已调整分类顺序，记得点保存写回文件。');
       } else if (act === 'move-link-up' || act === 'move-link-down') {
         /* 移动链接：与相邻链接交换顺序（首/末项的按钮已 disabled 兜底） */
         var li = Number(idx);
         var tli = act === 'move-link-up' ? li - 1 : li + 1;
-        if (tli < 0 || tli >= cat.links.length) return;
-        var boxL = document.getElementById('nvManageList'); var stL = boxL ? boxL.scrollTop : 0;
-        var tmpl = cat.links[li]; cat.links[li] = cat.links[tli]; cat.links[tli] = tmpl;
-        fillCatSelect(); renderManageList(); updateCount();
-        if (boxL) boxL.scrollTop = stL;
-        markDirty();
+        if (tli < 0 || tli >= links.length) return;
+        var tmpl = links[li]; links[li] = links[tli]; links[tli] = tmpl;
+        refreshKeepScroll();
         setHint('已调整链接顺序，记得点保存写回文件。');
       } else if (act === 'move-cat-top' || act === 'move-cat-bottom') {
         /* 一键置顶/置底分类：取出该分类再放到数组首位/末位（首/末项的按钮已 disabled 兜底） */
-        var ci2 = NAV_DATA.indexOf(cat); if (ci2 < 0) return;
-        var boxT = document.getElementById('nvManageList'); var stT = boxT ? boxT.scrollTop : 0;
-        var moved = NAV_DATA.splice(ci2, 1)[0];
-        if (act === 'move-cat-top') NAV_DATA.unshift(moved); else NAV_DATA.push(moved);
-        fillCatSelect(); renderManageList(); updateCount();
-        if (boxT) boxT.scrollTop = stT;
-        markDirty();
-        setHint(act === 'move-cat-top' ? '已置顶分类「' + cat.name + '」，记得点保存写回文件。' : '已置底分类「' + cat.name + '」，记得点保存写回文件。');
+
+        var ci2 = NAV_DATA.indexOf(node); if (ci2 < 0) return;
+        var movedC = NAV_DATA.splice(ci2, 1)[0];
+        if (act === 'move-cat-top') NAV_DATA.unshift(movedC); else NAV_DATA.push(movedC);
+        refreshKeepScroll();
+        setHint(act === 'move-cat-top' ? '已置顶分类「' + movedC.name + '」，记得点保存写回文件。' : '已置底分类「' + movedC.name + '」，记得点保存写回文件。');
       } else if (act === 'move-link-top' || act === 'move-link-bottom') {
-        /* 一键置顶/置底链接：取出该链接再放到所属分类数组首位/末位（首/末项的按钮已 disabled 兜底） */
+        /* 一键置顶/置底链接：取出该链接再放到所属数组首位/末位（首/末项的按钮已 disabled 兜底） */
         var li2 = Number(idx);
-        var boxLT = document.getElementById('nvManageList'); var stLT = boxLT ? boxLT.scrollTop : 0;
-        var movedL = cat.links.splice(li2, 1)[0];
-        if (act === 'move-link-top') cat.links.unshift(movedL); else cat.links.push(movedL);
-        fillCatSelect(); renderManageList(); updateCount();
-        if (boxLT) boxLT.scrollTop = stLT;
-        markDirty();
+        var movedL = links.splice(li2, 1)[0];
+        if (act === 'move-link-top') links.unshift(movedL); else links.push(movedL);
+        refreshKeepScroll();
         setHint(act === 'move-link-top' ? '已置顶链接「' + (movedL.title || '') + '」，记得点保存写回文件。' : '已置底链接「' + (movedL.title || '') + '」，记得点保存写回文件。');
       }
     }
@@ -1068,7 +1403,10 @@
         var row2 = btn.closest('.nv_link_row'); var ins = row2.querySelectorAll('.nv_edit_input');
         var name = ins[0].value.trim(), url = ins[1].value.trim();
         if (!name || !url) { alert('名称和搜索地址不能为空'); return; }
+        var saved = SEARCH_ENGINES[i] || {};
+        /* 保留原条目的 local 标记（站内引擎编辑后仍保持站内搜索行为） */
         SEARCH_ENGINES[i] = { name: name, url: url };
+        if (saved.local === true) SEARCH_ENGINES[i].local = true;
         applyAndRefresh('已更新搜索引擎「' + name + '」，记得点保存写回文件。');
       } else if (act === 'cancel-se') {
         renderEngineList();
@@ -1161,7 +1499,28 @@
       /* 管理按钮 + 列表委托 */
       document.getElementById('nvAddCat').addEventListener('click', addCategory);
       document.getElementById('nvAddLink').addEventListener('click', addLink);
+
       document.getElementById('seAdd').addEventListener('click', addSearchEngine);
+
+      /* 本地搜索优先开关：改动即时记录，随其它改动一起写回 */
+      document.getElementById('setLocalFirst').addEventListener('change', function () {
+        NAV_SETTINGS.localSearchFirst = this.checked;
+        markDirty();
+        setHint(this.checked
+          ? '已开启「搜索时优先显示本地链接」，记得点保存写回文件。'
+          : '已关闭本地优先，搜索将直接跳转外部引擎，记得点保存写回文件。');
+      });
+      /* 导入收藏夹：选择文件 → 预览 → 确认写入 */
+      var bmBtn = document.getElementById('bmImport');
+      if (bmBtn) bmBtn.addEventListener('click', pickBookmarkFile);
+      var bmInp = document.getElementById('bmFile');
+      if (bmInp) bmInp.addEventListener('change', onBookmarkFile);
+      var imModal = document.getElementById('imModal');
+      if (imModal) {
+        document.getElementById('imCancel').addEventListener('click', function () { pendingImport = null; imModal.classList.add('hidden'); });
+        document.getElementById('imConfirm').addEventListener('click', confirmImport);
+        imModal.addEventListener('click', function (e) { if (e.target === imModal) { pendingImport = null; imModal.classList.add('hidden'); } });
+      }
       document.getElementById('nvSave').addEventListener('click', doSave);
       var nvPick = document.getElementById('nvPickFile');
       if (nvPick) nvPick.addEventListener('click', pickAndLoad);

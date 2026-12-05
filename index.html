@@ -184,6 +184,10 @@
       padding: 0 14px; font-size: 15px;
       background: transparent; color: var(--fontcolor);
     }
+      /* 占位提示居中显示（仅占位符，输入文字仍左对齐） */
+    #searchForm input::-webkit-input-placeholder { text-align: center; }
+    #searchForm input::-moz-placeholder { text-align: center; }
+    #searchForm input::placeholder { text-align: center; }
       /* 搜索提交按钮（主题色） */
     #searchForm > button[type="submit"] {
       height: 100%; padding: 0 24px; background: var(--theme);
@@ -194,7 +198,7 @@
     #searchForm > button[type="submit"]:hover { opacity: 0.9; }
       /* 搜索引擎下拉面板：绝对定位覆盖右侧内容区 */
     .se {
-      position: absolute; left: 1rem; right: 1rem; top: 60px; z-index: 50;
+      position: absolute; left: 1rem; right: 1rem; top: 60px; z-index: 70;
       background: var(--card-bg); border: var(--style-border-always); border-radius: 12px;
       box-shadow: var(--shadow-blackdeep); padding: 16px; display: none;
     }
@@ -219,6 +223,45 @@
     }
     .se_g .ei:hover { opacity: 0.75; }
     .se_g .ei.active { background: var(--theme); color: #fff; opacity: 1; }
+      /* 站内引擎：用主题色细描边作区分（选中态同其它引擎） */
+    .se_g .ei.ei-local { box-shadow: inset 0 0 0 1px var(--theme); color: var(--theme); }
+    .se_g .ei.ei-local.active { background: var(--theme); color: #fff; }
+      /* ============ 本地链接搜索结果浮层 ============ */
+      /* 浮层本体：定位在搜索栏下方，覆盖内容区 */
+    .lr {
+      position: absolute; left: 1rem; right: 1rem; z-index: 60; top: 60px;
+      background: var(--card-bg); border: var(--style-border-always); border-radius: 12px;
+      box-shadow: var(--shadow-blackdeep); padding: 12px 14px; display: none;
+      max-height: 60vh; overflow-y: auto;
+    }
+      /* 浮层展开状态 */
+    .lr.open { display: block; }
+      /* 浮层头部：结果计数 + 关闭按钮 */
+    .lr_h { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+    .lr_t { font-size: 14px; font-weight: 600; color: var(--fontcolor); }
+    .lr_t em { font-style: normal; color: var(--theme); }
+    .lr_x { background: none; border: none; color: var(--secondtext); cursor: pointer; font-size: 12px; padding: 2px 8px; border-radius: 6px; }
+    .lr_x:hover { background: var(--secondbg); color: var(--fontcolor); }
+      /* 结果列表 */
+    .lr_l { display: flex; flex-direction: column; gap: 2px; }
+      /* 单条结果（整行可点，新标签打开） */
+    .lr_i { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 8px; text-decoration: none; color: var(--fontcolor); }
+    .lr_i:hover { background: var(--secondbg); }
+      /* 结果主信息：标题 + 网址 */
+    .lr_m { flex: 1; min-width: 0; }
+    .lr_ti { font-size: 14px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .lr_u { font-size: 12px; color: var(--secondtext); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      /* 命中的关键词 */
+    .lr_i mark { background: transparent; color: var(--theme); font-weight: 600; }
+      /* 所属分类标签（含二级路径） */
+    .lr_c { flex: 0 0 auto; font-size: 12px; color: var(--secondtext); background: var(--secondbg); padding: 2px 8px; border-radius: 6px; white-space: nowrap; }
+      /* 底部：外部引擎兜底入口 */
+    .lr_f { margin-top: 8px; padding-top: 8px; border-top: var(--style-border-always); display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+    .lr_hint { font-size: 12px; color: var(--secondtext); }
+    .lr_go { background: var(--theme); color: #fff; border: none; border-radius: 8px; padding: 6px 14px; font-size: 13px; cursor: pointer; white-space: nowrap; }
+    .lr_go:hover { opacity: 0.9; }
+      /* 空态 / 溢出提示 */
+    .lr_none { font-size: 13px; color: var(--secondtext); padding: 6px 2px; }
       /* 主题切换按钮（图标容器） */
     .tt button {
       height: 44px; width: 44px; background: none; border: var(--style-border-always); cursor: pointer;
@@ -381,6 +424,25 @@
     .ab_close { float: right; margin: -4px -4px 0 0; border: none; background: transparent;
                 color: var(--secondtext); font-size: 22px; line-height: 1; cursor: pointer; }
     .ab_close:hover { color: var(--theme); }
+      /* ===== 首屏加载遮罩：等 NAV_DATA 渲染完再放行 ===== */
+    .ld_bg {
+      position: fixed; inset: 0; z-index: 9999; opacity: 1;
+      display: flex; align-items: center; justify-content: center;
+      background: var(--background); color: var(--fontcolor);
+      transition: opacity 0.45s ease;
+    }
+      /* 淡出后不再拦截点击 */
+    .ld_bg.ld_hide { opacity: 0; pointer-events: none; }
+    .ld_wrap { width: 50%; max-width: 720px; }
+    @media (max-width: 767px) { .ld_wrap { width: 80%; } }
+    .ld_track { width: 100%; height: 1px; background: var(--card-border); }
+    .ld_bar { width: 0; height: 1px; background: var(--fontcolor); transition: width 0.18s ease; }
+    .ld_txt {
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      margin-top: 16px; font-size: clamp(12px, 1.35vw, 18px); letter-spacing: 0.06em;
+    }
+    .ld_l { white-space: nowrap; font-variant-numeric: tabular-nums; }
+    .ld_r { white-space: nowrap; letter-spacing: 0.32em; }
     </style>
     <script>
         /* 首屏前同步应用主题，避免深色模式闪烁 */
@@ -398,6 +460,53 @@
 </script>
   </head>
   <body>
+      <!-- 首屏加载遮罩：进度条 0→90% 模拟增长，NAV_DATA 渲染完成后置满并淡出 -->
+    <div class="ld_bg" id="ldBg" role="status" aria-live="polite" aria-label="正在加载导航数据">
+      <div class="ld_wrap">
+        <div class="ld_track"><div class="ld_bar" id="ldBar"></div></div>
+        <div class="ld_txt">
+          <span class="ld_l">&gt;&gt;&gt; LOADING - <span id="ldNum">0</span>%</span>
+          <span class="ld_r">正在热烈加载中</span>
+        </div>
+      </div>
+    </div>
+    <script>
+      /* 加载遮罩控制：done() 由 DOMContentLoaded 中数据渲染完成后调用 */
+    (function () {
+      var bg = document.getElementById('ldBg');
+      if (!bg) return;
+      var bar = document.getElementById('ldBar');
+      var num = document.getElementById('ldNum');
+      var t0 = Date.now(), p = 0, finished = false;
+      function paint(v) {
+        p = v > 100 ? 100 : (v < 0 ? 0 : v);
+        bar.style.width = p + '%';
+        num.textContent = Math.round(p);
+      }
+        /* 模拟进度：越接近 90% 走得越慢，营造「快好了」的观感 */
+      var timer = setInterval(function () {
+        if (finished || p >= 90) return;
+        paint(p + Math.random() * (p < 50 ? 5 : (p < 75 ? 2 : 0.8)));
+      }, 110);
+
+        /* 收尾：先补到 100%，再淡出并移除；至少露脸 400ms，避免一闪而过 */
+      function finish() {
+        if (finished) return;
+        finished = true;
+        clearInterval(timer);
+        var wait = Math.max(0, 400 - (Date.now() - t0));
+        setTimeout(function () {
+          paint(100);
+          setTimeout(function () {
+            bg.classList.add('ld_hide');
+            setTimeout(function () { bg.style.display = 'none'; }, 460);
+          }, 180);
+        }, wait);
+      }
+      window.NavLoader = { done: finish };
+      setTimeout(finish, 12000);   /* 兜底：异常情况下 12 秒后必定放行 */
+    })();
+    </script>
       <!-- 页面整体框架：左侧菜单 + 右侧内容（占满视口高度） -->
     <section>
       <div class="sns">
@@ -434,13 +543,15 @@
                   </div>
                 </div>
                 <form id="searchForm">
-                  <input type="text" id="searchInput" name="wd" placeholder="选择引擎，输入关键字，回车/Enter搜索" autocomplete="off" />
+                  <input type="text" id="searchInput" name="wd" placeholder="输入即实时匹配本地链接，回车跳外部搜索" autocomplete="off" />
                   <button type="submit" aria-label="搜索">搜索</button>
                 </form>
                 <div class="tt">
                   <button id="themeToggle" type="button" title="切换主题（亮色/深色/跟随系统）" aria-label="切换主题"></button>
                 </div>
               </div>
+                <!-- 本地链接搜索结果浮层（搜索时优先展示，默认隐藏） -->
+              <div class="lr" id="localResults" role="region" aria-label="本地链接搜索结果"></div>
               <!-- 底部版权 / 免责声明区 -->
             <footer class="sf">
               <p><a href="https://jiandan.neocities.org/" target="_blank" rel="noopener">镜像站点</a>
@@ -739,6 +850,9 @@ var themeSwitcher = {
           document.addEventListener('keydown', function (e) {
             if (e.key === 'Escape' && abModal && !abModal.classList.contains('hidden')) abModal.classList.add('hidden');
           });
+
+            /* 数据与分区都已渲染完毕：放行首屏加载遮罩 */
+          if (window.NavLoader) NavLoader.done();
         });
       });
     </script>
@@ -750,6 +864,11 @@ var themeSwitcher = {
   {
     "name": "百度",
     "url": "https://www.baidu.com/s?wd="
+  },
+  {
+    "name": "本网站",
+    "url": "",
+    "local": true
   },
   {
     "name": "谷歌",
@@ -766,6 +885,10 @@ var themeSwitcher = {
   {
     "name": "搜狗",
     "url": "https://www.sogou.com/web?query="
+  },
+  {
+    "name": "多吉",
+    "url": "https://www.dogedoge.com/results?q="
   },
   {
     "name": "头条搜索",
@@ -792,16 +915,8 @@ var themeSwitcher = {
     "url": "https://www.zhihu.com/search?type=content&q="
   },
   {
-    "name": "简书",
-    "url": "https://www.jianshu.com/search?q="
-  },
-  {
-    "name": "问答库",
-    "url": "https://www.asklib.com/s/?q="
-  },
-  {
-    "name": "V2EX",
-    "url": "https://www.sov2ex.com/?q="
+    "name": "微博",
+    "url": "https://s.weibo.com/weibo?q="
   },
   {
     "name": "微信",
@@ -812,8 +927,8 @@ var themeSwitcher = {
     "url": "https://www.douban.com/search?q="
   },
   {
-    "name": "GitHub",
-    "url": "https://github.com/search?q="
+    "name": "V2EX",
+    "url": "https://www.sov2ex.com/?q="
   },
   {
     "name": "掘金",
@@ -824,12 +939,32 @@ var themeSwitcher = {
     "url": "https://so.csdn.net/so/search?q="
   },
   {
+    "name": "简书",
+    "url": "https://www.jianshu.com/search?q="
+  },
+  {
     "name": "语雀",
     "url": "https://yuque.com/search?q="
   },
   {
-    "name": "微博",
-    "url": "https://s.weibo.com/weibo?q="
+    "name": "问答库",
+    "url": "https://www.asklib.com/s/?q="
+  },
+  {
+    "name": "虫部落",
+    "url": "https://search.chongbuluo.com/?q="
+  },
+  {
+    "name": "站酷",
+    "url": "https://www.zcool.com.cn/search/content?&word="
+  },
+  {
+    "name": "wikihow",
+    "url": "https://zh.wikihow.com/wikiHowTo?search="
+  },
+  {
+    "name": "百科",
+    "url": "https://baike.baidu.com/search?word="
   },
   {
     "name": "Bilibili",
@@ -848,10 +983,67 @@ var themeSwitcher = {
     "url": "https://so.iqiyi.com/so/q="
   },
   {
-    "name": "虫部落",
-    "url": "https://search.chongbuluo.com/?q="
+    "name": "斗图",
+    "url": "https://www.doutula.com/search?keyword="
+  },
+  {
+    "name": "gif",
+    "url": "https://www.soogif.com/search/"
+  },
+  {
+    "name": "GitHub",
+    "url": "https://github.com/search?q="
+  },
+  {
+    "name": "软件",
+    "url": "https://www.zdfans.com/search.asp?keyword="
+  },
+  {
+    "name": "图标",
+    "url": "http://www.easyicon.net/iconsearch/"
+  },
+  {
+    "name": "蓝奏盘",
+    "url": "http://api.1da.top/go/lanzhou.php?q="
+  },
+  {
+    "name": "小刀",
+    "url": "https://www.x6d.com/daowangsousuo?q="
+  },
+  {
+    "name": "小高",
+    "url": "https://www.12580sky.com/index.php?keyword="
+  },
+  {
+    "name": "吾爱",
+    "url": "http://api.1da.top/go/wuai.php?q="
+  },
+  {
+    "name": "精易",
+    "url": "http://api.1da.top/go/jingyi.php?q="
+  },
+  {
+    "name": "药品",
+    "url": "https://www.315jiage.cn/search.aspx?where=title&keyword="
+  },
+  {
+    "name": "seo综合",
+    "url": "https://www.aizhan.com/seo/"
+  },
+  {
+    "name": "Ping检测",
+    "url": "http://ping.chinaz.com/"
+  },
+  {
+    "name": "360图书馆",
+    "url": "http://www.360doc.cn/search.aspx?word="
   }
 ];
+
+  /* 站点设置：localSearchFirst = true 时，搜索优先显示本地链接匹配结果（后台可切换） */
+  window.NAV_SETTINGS = {
+    "localSearchFirst": true
+  };
     </script>
     <script>
   /* 搜索引擎：可切换引擎 + 新标签打开结果（改为函数，供 DOMContentLoaded 在远程数据就绪后调用；读取 window.SEARCH_ENGINES） */
@@ -868,6 +1060,7 @@ function initSearchEnginesUI() {
       var grid = document.getElementById('searchEngineList');
       var form = document.getElementById('searchForm');
       var input = document.getElementById('searchInput');
+      var lr = document.getElementById('localResults');   /* 本地结果浮层 */
 
         /* 下拉面板定位：相对右侧内容区 .lp_c 计算 top */
       function positionPanel() {
@@ -880,6 +1073,7 @@ function initSearchEnginesUI() {
         /* 显示引擎面板（先重新定位再展开） */
       function showPanel() {
         clearTimeout(hideTimer);
+        lrClose();          /* 展开引擎面板前先收起本地结果浮层，避免被遮挡 */
         positionPanel();
         panel.classList.add('open');
       }
@@ -915,29 +1109,163 @@ function initSearchEnginesUI() {
       engines.forEach(function(en, i){
         var cell = document.createElement('button');
         cell.type = 'button';
-        cell.className = 'ei' + (i === 0 ? ' active' : '');
+        cell.className = 'ei' + (i === 0 ? ' active' : '') + (en.local ? ' ei-local' : '');
         cell.textContent = en.name;
+        cell.title = en.local ? '仅检索本网站已收录的链接' : '切换搜索引擎：' + en.name;
         cell.addEventListener('click', function(){
           current = engines[i];
           btn.textContent = en.name;
-          btn.title = '切换搜索引擎：' + en.name;
+          btn.title = en.local ? '搜索引擎：本网站（站内）' : '切换搜索引擎：' + en.name;
           Array.prototype.forEach.call(grid.children, function(c){ c.classList.remove('active'); });
           cell.classList.add('active');
           panel.classList.remove('open');
           input.focus();
+          /* 选完引擎：输入框已有词时按新引擎重开本地结果浮层 */
+          var qv = input.value.trim();
+          if (qv && (isLocalEngine(current) || lrEnabled()) && lrSearch(qv).length) lrOpen(qv);
         });
         grid.appendChild(cell);
       });
 
-        /* 提交搜索：新标签打开引擎结果页 */
+        /* ============ 本地链接搜索（优先于外部引擎） ============ */
+      var LR_MAX = 20;                       /* 最多展示条数，超出给提示 */
+
+      /* HTML 转义：结果里含用户数据，拼 innerHTML 前必须转义 */
+      function lrEsc(s) {
+        return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+          return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+        });
+      }
+      /* 关键词高亮：先转义再包 mark，正则元字符一并转义 */
+      function lrHl(text, q) {
+        var s = lrEsc(text);
+        if (!q) return s;
+        var eq = lrEsc(q).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        try { return s.replace(new RegExp(eq, 'gi'), function (m) { return '<mark>' + m + '</mark>'; }); }
+        catch (e) { return s; }
+      }
+      /* 汇总全部链接（扁平结构：只有一级分类） */
+      function lrAllLinks() {
+        var out = [];
+        (window.NAV_DATA || []).forEach(function (cat) {
+          (cat.links || []).forEach(function (l) {
+            out.push({ link: l, path: cat.name || '' });
+          });
+        });
+        return out;
+      }
+      /* 匹配标题 / 描述 / 网址；排序：标题命中 > 描述命中 > 网址命中，同级按命中位置 */
+      function lrSearch(q) {
+        var k = String(q || '').trim().toLowerCase();
+        if (!k) return [];
+        var res = [];
+        lrAllLinks().forEach(function (it) {
+          var t = String(it.link.title || '').toLowerCase();
+          var d = String(it.link.desc || '').toLowerCase();
+          var u = String(it.link.url || '').toLowerCase();
+          var ti = t.indexOf(k), di = d.indexOf(k), ui = u.indexOf(k);
+          if (ti < 0 && di < 0 && ui < 0) return;
+          res.push({
+            link: it.link, path: it.path,
+            score: ti > -1 ? 0 : (di > -1 ? 1 : 2),
+            pos: ti > -1 ? ti : 99
+          });
+        });
+        res.sort(function (a, b) { return (a.score - b.score) || (a.pos - b.pos); });
+        return res;
+      }
+      /* 浮层定位：贴住搜索表单下沿（与引擎面板同一套相对 .lp_c 的算法） */
+      function lrPosition() {
+        var content = document.querySelector('.lp_c');
+        if (!content || !lr) return;
+        var cr = content.getBoundingClientRect();
+        var fr = form.getBoundingClientRect();
+        lr.style.top = (fr.bottom - cr.top + 8) + 'px';
+      }
+      /* 是否启用本地优先（NAV_SETTINGS 缺失时默认开启） */
+      function lrEnabled() {
+        var s = window.NAV_SETTINGS;
+        return !s || s.localSearchFirst !== false;
+      }
+      /* 是否「站内」引擎：选中后只搜本地链接、不跳外部 */
+      function isLocalEngine(en) { return en && en.local === true; }
+      /* 渲染浮层内容（结果列表 + 外部引擎兜底入口） */
+      function lrRender(q) {
+        var res = lrSearch(q);
+        var show = res.slice(0, LR_MAX);
+        var html = '<div class="lr_h"><div class="lr_t">本地链接 · <em>' + res.length + '</em> 个结果</div>' +
+          '<button type="button" class="lr_x" id="lrX">关闭 Esc</button></div>';
+        if (!res.length) {
+          html += '<div class="lr_none">没有匹配的本地链接。</div>';
+        } else {
+          html += '<div class="lr_l">';
+          show.forEach(function (r) {
+            html += '<a class="lr_i" href="' + lrEsc(r.link.url) + '" target="_blank" rel="noopener">' +
+              '<div class="lr_m"><div class="lr_ti">' + lrHl(r.link.title, q) + '</div>' +
+              '<div class="lr_u">' + lrHl(r.link.url, q) + '</div></div>' +
+              (r.path ? '<span class="lr_c">' + lrEsc(r.path) + '</span>' : '') + '</a>';
+          });
+          html += '</div>';
+          if (res.length > show.length) {
+            html += '<div class="lr_none">仅显示前 ' + show.length + ' 条，共 ' + res.length +
+              ' 条匹配，换个更具体的关键词更准。</div>';
+          }
+        }
+        html += isLocalEngine(current)
+          ? '<div class="lr_f"><span class="lr_hint">仅检索本网站已收录的链接</span></div>'
+          : '<div class="lr_f"><span class="lr_hint">再按一次回车 / 点右侧按钮可跳转外部搜索</span>' +
+            '<button type="button" class="lr_go" id="lrGo">用「' + lrEsc(current.name) + '」搜索 →</button></div>';
+        lr.innerHTML = html;
+        lr.setAttribute('data-q', q);
+        var go = lr.querySelector('#lrGo'); if (go) go.addEventListener('click', function () { lrGoExternal(q); });
+        var x = lr.querySelector('#lrX'); if (x) x.addEventListener('click', lrClose);
+      }
+      /* 打开 / 关闭浮层 */
+      function lrOpen(q) { if (!lr) return; lrRender(q); lrPosition(); lr.classList.add('open'); }
+      function lrClose() { if (!lr) return; lr.classList.remove('open'); lr.setAttribute('data-q', ''); lr.innerHTML = ''; }
+      /* 跳转外部引擎（新标签，不离开导航页） */
+      function lrGoExternal(q) {
+        if (!current || !current.url) { lrClose(); return; }
+        window.open(current.url + encodeURIComponent(q), '_blank');
+        input.value = '';
+        lrClose();
+      }
+
+        /* 提交搜索：站内引擎只搜本地、从不跳外部；其它引擎浮层已开且同词回车 → 跳外部，否则优先本地、无匹配直接跳外部 */
       form.addEventListener('submit', function(e){
         e.preventDefault();
         var q = input.value.trim();
         if (!q) { input.focus(); return; }
-          // 新标签打开，避免离开导航页
-        window.open(current.url + encodeURIComponent(q), '_blank');
-        input.value = '';
+        if (isLocalEngine(current)) { lrOpen(q); return; }   /* 站内引擎：有/无命中都开浮层（空态提示），不跳外部 */
+        var already = lr && lr.classList.contains('open') && lr.getAttribute('data-q') === q;
+        if (lrEnabled() && !already && lrSearch(q).length) { lrOpen(q); return; }
+        lrGoExternal(q);
       });
+        /* 实时本地匹配：输入字符即开始匹配并显示浮层（站内引擎始终拦截；其它引擎仅在本地优先开启时拦截）；无命中则收起 */
+      input.addEventListener('input', function () {
+        if (!lr) return;
+        if (!isLocalEngine(current) && !lrEnabled()) return;
+        var q = input.value.trim();
+        if (!q) { lrClose(); return; }
+        if (lrSearch(q).length) {
+          if (lr.classList.contains('open')) { lrRender(q); lrPosition(); }
+          else lrOpen(q);
+        } else {
+          lrClose();
+        }
+      });
+        /* Esc 关闭；点击浮层与搜索区以外关闭 */
+      document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape' && lr && lr.classList.contains('open')) lrClose();
+      });
+      document.addEventListener('click', function (e) {
+        if (!lr || !lr.classList.contains('open')) return;
+        if (!lr.contains(e.target) && !form.contains(e.target) && !wrap.contains(e.target)) lrClose();
+      });
+        /* 滚动时跟随搜索栏重新定位 */
+      window.addEventListener('scroll', function () {
+        if (lr && lr.classList.contains('open')) lrPosition();
+      }, true);
     }
     </script>
       <!-- 返回顶部悬浮按钮 -->
