@@ -136,6 +136,14 @@
       z-index: 100; align-items: center; padding: 0 1rem; display: none; gap: 1rem;
       border-bottom: var(--style-border-always);
     }
+      /* 移动端顶栏的主题切换按钮（桌面隐藏，由搜索栏里的 .tt 承担） */
+    .tt_top {
+      display: none; height: 40px; width: 40px; flex: none; margin-left: auto;
+      align-items: center; justify-content: center; border-radius: 10px;
+      background: none; color: var(--fontcolor); border: none; cursor: pointer;
+      transition: 0.3s;
+    }
+    .tt_top svg { width: 20px; height: 20px; display: block; }
       /* 左侧导航滚动容器：默认隐藏滚动条，预留栏宽防抖动 */
     .ln_g {
       width: 100%; flex: 1; display: flex; flex-direction: column; gap: 8px;
@@ -314,8 +322,11 @@
       .nav { display: flex; }
       .lp_c { margin-top: 60px; padding: 0.75rem; }
       .sl { margin-top: 1rem; }
-      .ns_n { color: var(--fontcolor); font-size: 16px; flex-shrink: 0; }
+      .ns_n { color: var(--fontcolor); font-size: 16px; font-weight: 600; letter-spacing: 0.5px;
+              flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
       .nav { display: flex; padding: 0 0.75rem; gap: 0.6rem; }
+      .tt_top { display: flex; }
+      .ws .tt { display: none; }
       .ws { gap: 6px; min-width: 0; flex: 1; }
       .se_tb { min-width: 72px; padding: 0 12px; font-size: 13px; height: 40px; }
       #searchForm { height: 40px; }
@@ -332,7 +343,7 @@
     }
     @media screen and (max-width: 480px) {
       .nav { padding: 0 0.5rem; gap: 0.4rem; }
-      .ns_n { display: none; }
+      .ns_n { font-size: 15px; }
       .se_tb { min-width: 60px; padding: 0 10px; font-size: 12px; }
       #searchForm input { padding: 0 8px; font-size: 13px; }
       #searchForm > button[type="submit"] { padding: 0 12px; font-size: 13px; }
@@ -516,6 +527,7 @@
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
           </a>
           <a class="ns_n" href="javascript:void(0)">简单导航</a>
+          <button id="themeToggleTop" class="tt_top" type="button" title="切换主题（亮色/深色/跟随系统）" aria-label="切换主题"></button>
         </div>
 
           <!-- 左侧导航侧栏 -->
@@ -790,10 +802,15 @@ var themeSwitcher = {
           /* 应用主题：写 data-theme + 渲染图标与 title */
         apply: function (mode) {
           document.documentElement.setAttribute('data-theme', mode);
-          var btn = document.getElementById('themeToggle');
-          btn.innerHTML = this.icons[mode];
-          btn.title = this.titles[mode];
-          btn.setAttribute('aria-label', this.titles[mode]);
+          /* 桌面在搜索栏、移动端在顶栏各有一个切换按钮，两个都同步渲染 */
+          var self = this;
+          ['themeToggle', 'themeToggleTop'].forEach(function (id) {
+            var btn = document.getElementById(id);
+            if (!btn) return;
+            btn.innerHTML = self.icons[mode];
+            btn.title = self.titles[mode];
+            btn.setAttribute('aria-label', self.titles[mode]);
+          });
         },
           /* 切换到下一个主题并持久化 */
         next: function () {
@@ -809,6 +826,9 @@ var themeSwitcher = {
           document.getElementById('themeToggle').addEventListener('click', function () {
             themeSwitcher.next();
           });
+          /* 移动端顶栏的切换按钮共用同一套逻辑 */
+          var topBtn = document.getElementById('themeToggleTop');
+          if (topBtn) topBtn.addEventListener('click', function () { themeSwitcher.next(); });
           var self = this;
           if (window.matchMedia) {
             window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', function () {
@@ -827,6 +847,12 @@ var themeSwitcher = {
           siteNav.listenNavScroll();
           siteNav.initScrollSpy();
           themeSwitcher.init();
+
+            /* 窄屏搜索框放不下长提示语，换成短文案（桌面保持原样） */
+          var siEl = document.getElementById('searchInput');
+          if (siEl && window.matchMedia && window.matchMedia('(max-width: 480px)').matches) {
+            siEl.placeholder = '搜索或输入网址';
+          }
 
             /* 返回顶部：滚动超过 200px 才显示按钮 */
           var backBtn = document.getElementById('backToTop');
